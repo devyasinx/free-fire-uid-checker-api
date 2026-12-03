@@ -1,0 +1,98 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Free Fire UID Checker API",
+    "version": "1.0.0",
+    "description": "Free and unlimited Garena Free Fire player info lookup REST API returning 100+ profile, rank, guild, pet, armory, and raw database fields. No API key required.",
+    "contact": {
+      "name": "Dev Yasin X",
+      "url": "https://devyasin.online/"
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://opensource.org/licenses/MIT"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://auraffxserverinfocheckerapi.onrender.com",
+      "description": "Public Free & Unlimited API Server"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "healthCheck",
+        "summary": "Health check and server wake-up",
+        "description": "Checks server availability and wakes the server on cold start.",
+        "responses": {
+          "200": {
+            "description": "Server is awake and healthy"
+          }
+        }
+      }
+    },
+    "/api/player": {
+      "get": {
+        "operationId": "getFreeFirePlayerByUid",
+        "summary": "Lookup Free Fire player profile by UID",
+        "description": "Returns 100+ live player fields including Battle Royale/Clash Squad ranks, guild & leader stats, pet companion, armory/fashion IDs, and raw fields.",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "query",
+            "required": true,
+            "description": "Numeric Garena Free Fire player UID (minimum 5 digits).",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{5,}$",
+              "example": "123456789"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Player record found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "player": {
+                      "type": "object",
+                      "properties": {
+                        "uid": { "type": "string" },
+                        "name": { "type": "string" },
+                        "level": { "type": "integer" },
+                        "region_name": { "type": "string" },
+                        "region_flag": { "type": "string" },
+                        "likes": { "type": "integer" },
+                        "exp": { "type": "integer" },
+                        "signature": { "type": "string" },
+                        "prime_level": { "type": "integer" },
+                        "celebrity_status": { "type": "boolean" },
+                        "battle_royale": { "type": "object" },
+                        "clash_squad": { "type": "object" },
+                        "pet": { "type": "object" },
+                        "guild": { "type": "object" },
+                        "equipment": { "type": "object" },
+                        "all_fields": { "type": "object" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Player record not found"
+          },
+          "429": {
+            "description": "Temporary high traffic; retry after 3 seconds"
+          }
+        }
+      }
+    }
+  }
+}

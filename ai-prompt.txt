@@ -1,0 +1,359 @@
+তুমি একজন অভিজ্ঞ ফ্রন্টএন্ড ডেভেলপার। নিচের স্পেসিফিকেশন হুবহু মেনে একটাই সম্পূর্ণ HTML ফাইল (HTML + CSS + JavaScript একসাথে) বানাও। আউটপুট শুধু একটি code block, তার আগে বা পরে কোনো ব্যাখ্যা নয়। কোড মাঝপথে কাটা যাবে না। জায়গা কম পড়লে CSS ছোট করে লেখো, কিন্তু কোনো সেকশন বাদ দিও না।
+
+##################################################
+PART 1: PROJECT
+##################################################
+Name: UID Checker (Free Fire player info checker).
+One self-contained .html file. The only external resource allowed is Google Fonts (Manrope 400..800 and JetBrains Mono 400..700) via <link>. No images, no icon libraries, no frameworks. Icons are inline SVG.
+The user enters a Free Fire UID, taps CHECK INFO, the page calls the API and shows a complete player report.
+
+##################################################
+PART 2: API (use exactly)
+##################################################
+API_BASE = "https://auraffxserverinfocheckerapi.onrender.com"
+- On page load: fetch(API_BASE + "/health").catch(() => {})   (wakes the free server)
+- Lookup: GET API_BASE + "/api/player?uid=" + encodeURIComponent(uid), headers {Accept:"application/json"}, AbortController timeout 70000 ms.
+- 429 -> "High traffic. Please wait 3 seconds and retry."
+- !res.ok or data.success === false -> data.error or "Player record not found."
+- AbortError -> "The server took too long to respond. Please try again."
+- UID with fewer than 5 digits -> "Please enter a valid numeric Free Fire UID."
+- Player object = data.player || data.
+Fields: name|nickname, level, uid, region_flag, region_name|region, prime_level, celebrity_status|is_celebrity, likes, exp, signature|bio,
+battle_royale{tier,points,current_rank,max_rank,show_rank}, clash_squad{tier,points,current_rank,max_rank,peak_points,show_rank}, br_rank, cs_rank,
+season_id, account_type, credit_score|honor_score, release_version|most_recent_ob, gender (1 Male, 2 Female), language, mode_prefer, time_active,
+pet{id,name,level,exp,skin_id,skill_id,is_selected},
+guild{id,name,level,member_count,capacity,owner_id,leader_uid,leader_name,leader_level,leader_likes,leader_region,leader_br_points,leader_br_rank,leader_cs_points,leader_cs_rank,leader_created_at,leader_last_login},
+equipment{weapons[],outfits[],skills[],avatar_id,banner_id,bp_id,bp_badges,pin_id,badge_id,head_id,mask_id,face_paint_id,top_id,bottom_id,shoe_id,animation_id,transform_id},
+all_fields|full_properties (object of every raw field).
+Missing value -> "-" (or "Unranked", "No Guild (Solo)", "No Active Pet", "No signature set"). The number 0 is a valid value and must display as 0.
+
+##################################################
+PART 3: DESIGN TOKENS
+##################################################
+Pure black monochrome theme. No colors at all except white/grey.
+:root --bg:#000; --line:rgba(255,255,255,.18); --stroke-soft:rgba(255,255,255,.08); --tx:#fff; --mut:rgba(255,255,255,.66); --dim:rgba(255,255,255,.42);
+--grad:linear-gradient(135deg,#fff 0%,#d9d9d9 50%,#9a9a9a 100%);
+--sans:'Manrope',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+radius: xl 28px, lg 22px, md 16px, sm 12px.
+Glass panel (.glass): background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.035)); backdrop-filter:blur(20px); border:1px solid var(--line); border-top-color:rgba(255,255,255,.32); border-radius:26px; box-shadow:0 18px 50px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.18).
+Primary button (.go-btn, .dl-btn, .retry): white to light-grey gradient (linear-gradient(180deg,#fff,#cfcfcf)), black text, weight 800, letter-spacing 1px, radius 999px on the search button, box-shadow:0 10px 30px -10px rgba(255,255,255,.35), inset 0 1px 0 #fff. Disabled state shows a moving light sweep.
+Input (.uid-input): height 64px, mono font 1.2rem weight 600, background rgba(0,0,0,.35), 1px var(--line) border, radius 15px, focus border white with 0 0 0 4px rgba(255,255,255,.14) ring. Padding-left 52px (magnifier icon), padding-right 118px (Paste button).
+Titles: .hero h1 font-size clamp(2.4rem,11vw,4.4rem), weight 900, line-height 1.05, letter-spacing -1.5px. The <em> line "UID Checker" uses gradient text (linear-gradient(100deg,#fff 30%,#8e8e96 60%,#fff), background-size 200%) with a slow shine animation.
+Brand name: uppercase, letter-spacing 2.4px, weight 800, "Checker" in gradient text.
+Key/value rows (.pair): flex space-between, padding 12px 0, border-bottom 1px solid rgba(255,255,255,.07), key (.k) .7rem uppercase letter-spacing 1.4px color rgba(255,255,255,.52), value (.v) mono .95rem weight 600 right aligned word-break break-word.
+
+Background: body #000. Three glossy spheres in .bg (position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden). Each sphere is a circle with background:linear-gradient(145deg,#fff,#55555c 55%,#0c0c0e), a radial mask (mask-image:radial-gradient(closest-side,#000 76%,transparent)), slow float animation (translateY +-24px, 14s to 20s, alternate). Sizes and positions: 300px top 20px left -90px opacity .55; 260px top 42% right -90px opacity .45; 320px bottom -130px left 12% opacity .4. All page content (header, main, cards) has position:relative and z-index:1 or higher so spheres are always behind the cards and never draw over text.
+
+##################################################
+PART 4: HTML STRUCTURE (keep every id and class below, the JavaScript in PART 6 depends on them)
+##################################################
+<body>
+ <div class="bg"><span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span></div>
+ <header class="app-header"><div class="header-in"><div class="brand"><div class="brand-ic">[magnifier svg]</div><div class="brand-txt"><span class="brand-name">UID <b>Checker</b></span><small>FREE FIRE INSPECTOR</small></div></div></div></header>
+ <main>
+  <section class="hero" id="hero">
+    <div class="eyebrow"><i></i>Instant UID Lookup</div>
+    <h1>Free Fire<br><em>UID Checker</em></h1>
+    <p>Enter any UID and get the complete player report in seconds.</p>
+    <div class="strip glass"> 3 items: <b>100+</b><span>Fields</span> | <b>Live</b><span>Data</span> | <b>Fast</b><span>Lookup</span></div>
+    <div class="search glass"><form class="search-form" id="search-form" autocomplete="off">
+       <div class="input-wrap">[magnifier svg]<input id="uid-input" class="uid-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="Enter Free Fire UID" autocomplete="off" required><button type="button" class="paste-btn" id="btn-paste">[clipboard svg]Paste</button></div>
+       <button type="submit" class="go-btn" id="btn-search"><span>CHECK INFO</span>[arrow svg]</button></form></div>
+    <div class="features" id="features"> 4 x <div class="feat glass"><div class="feat-ic">[svg]</div> title + one short line </div> (Rank Tracking, Guild Details, Full Armory, Raw Data Export) </div>
+  </section>
+  <section class="error glass hidden" id="error"><div class="error-top">[svg]<div><h4 id="error-title">Lookup Failed</h4><p id="error-message">Player not found.</p></div></div><button class="retry" onclick="handleSearch()">Try Again</button></section>
+  <section class="results hidden" id="results">
+    .profile.glass: #level-badge (.lvl) "LV. 0", h2#player-name.pname, .pills { span.pill(#region-flag + #region-name), span.pill.prime.hidden#prime-pill, span.pill.verified.hidden#vbadge-pill "Verified" }, .uid-line { "UID" <b id="player-uid"> + button.mini-copy onclick="copyUid()" } ; .stats { .stat (icon.stat-ic.h, small "Likes", b#player-likes) , .stat (icon.stat-ic.s, small "EXP", b#player-exp) }
+    .bio.glass: heading "Bio / Signature", p#player-signature, button.mini-copy onclick="copyBio()"
+    .cards (grid) with .card.glass blocks, each has .card-h with .card-ic svg + title, then .pairs of .pair(.k,.v):
+       c-br Battle Royale: #br-tier-name (.tier), #br-points (.pts), #br-current-rank, #br-max-rank, #br-show-status
+       c-cs Clash Squad: #cs-tier-name, #cs-points, #cs-current-rank, #cs-max-rank, #cs-peak-points, #cs-show-status
+       c-meta Account Info: #meta-season-id, #meta-account-type, #meta-credit-score, #meta-release-version, #meta-gender, #meta-language, #meta-mode-prefer, #meta-time-active
+       c-pet Pet: .big-name#pet-name, #pet-id, #pet-level, #pet-exp, #pet-skin-id, #pet-skill-id, #pet-is-selected
+       c-guild Guild: .big-name#guild-name, #guild-id, #guild-level, #guild-members, #guild-owner-id
+       c-lead Guild Leader: .big-name#leader-name, #leader-uid, #leader-level, #leader-likes, #leader-region, #leader-br, #leader-cs, #leader-created, #leader-login
+    .armory.glass: h3.sec-h "Armory, Wardrobe and Fashion IDs"; .gear with 3 .gear-box (b title + .chips#weapons-chips / #outfits-chips / #skills-chips); .fids grid of .fid (small label + b#fid-avatar, #fid-banner, #fid-bpid, #fid-bpbadges, #fid-pin, #fid-badge, #fid-head, #fid-mask, #fid-facepaint, #fid-top, #fid-bottom, #fid-shoe, #fid-animation, #fid-transform) with labels Avatar, Banner, Booyah Pass, BP Badges, Pin, Badge, Head, Mask, Face Paint, Top, Bottom, Shoe, Animation, Transform
+    .explorer.glass: file icon, h3.dl-title "All Database Fields", p.dl-sub "Every raw field returned by the server, saved in one text file.", .dl-meta { File name b#dl-file-name , Fields b#dl-count }, button.dl-btn onclick="downloadFields()" "Download File"
+  </section>
+ </main>
+ <section class="loading hidden" id="loading" role="status" aria-live="polite"> .loader-box with: .stage { .halo, .orbit, .orbit.two, svg.ring (circle.track + circle.fill#ringFill r=47 pathLength=100, stroke-dasharray 100), .core magnifier svg }, .percent#loadPct "0%", .load-name#loadName "Searching player", .load-step#loadStep, .wave (bars are added by JS), .load-hint "Fetching live data. The first request can take a little longer. Tap anywhere to play." </section>
+ <div class="toast" id="toast"></div>
+ NO footer element and NO footer text anywhere.
+ then the scripts from PART 6.
+</body>
+.hidden{display:none!important}
+
+##################################################
+PART 5: LAYOUT AND BEHAVIOR RULES (these fix the common bugs, follow them strictly)
+##################################################
+1. Sticky header must never cover content. Give #results, #error and .profile  scroll-margin-top:96px, and keep main padding-top at least 24px. Do not scroll the results under the header.
+2. Make every <button>, <input> use font-family:inherit (buttons otherwise fall back to a serif font). Always write full fallback font stacks.
+3. Do NOT use content-visibility:auto on result blocks (it leaves blank empty boxes). Do not hide result cards behind animation states: all cards must be visible immediately after results appear.
+4. Spheres, glows and decorative layers must sit behind the cards (z-index 0 vs 1) and must not draw over text.
+5. Mobile (<= 767px): replace backdrop-filter by solid translucent fills (background:rgba(24,24,24,.78)) to avoid lag. No horizontal scroll (overflow-x:hidden on html and body, min-width:0 on grid children, word-break on long values).
+6. Tablet (>= 700px): .cards 2 columns, .fids 4 columns. Desktop (>= 1024px): max-width 1180px main, header content aligned left inside the same width, hero narrower and centered, .cards 3 columns, .features 4 slim cards in one row styled like result cards, .profile shows name info on the left and the two stat boxes on the right, the download bar is one row (info left, button right), .fids 7 columns.
+7. Mobile first: .cards 1 column, .stats 2 columns, .fids 2 columns, .features 2 columns.
+8. Name font size: default 2rem; add class "long" when name length is 15 to 22, "xlong" when above 22 (smaller sizes, word-break:break-word).
+9. Level badge (.lvl) is a pill with the primary gradient, black text, mono font.
+10. Prime and Verified pills use white text with a thin white border (no colors).
+11. The loader is full screen (position:fixed; inset:0; z-index:50) with a dark translucent background (rgba(0,0,0,.72)) and a centered glass panel (width min(92vw,380px)). The progress ring rotates -90deg, stroke white, round linecap. Two dashed orbit rings rotate (one reversed). Wave bars are white, 4px wide, animate height 6px to 28px. Sparks are 3px white dots floating up.
+12. Toast: fixed bottom center, pill shape, dark glass, slides up when .show is added, .err variant has a brighter border.
+13. Hover and tap effects are subtle (scale .975 on press). Respect prefers-reduced-motion.
+14. Add <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"> and <meta name="theme-color" content="#000">. Title: "UID Checker - Free Fire Inspector".
+15. Do NOT write the text "UID Checker · Free Fire player lookup" anywhere.
+
+##################################################
+PART 6: JAVASCRIPT (copy exactly as given, do not rewrite or shorten the logic, only fix a bug if you really find one)
+##################################################
+Put it inside three <script> tags at the end of <body>, in this order, exactly as the blocks below are separated by the line ---SCRIPT BREAK---.
+
+const API_BASE = "https://auraffxserverinfocheckerapi.onrender.com";
+let currentPlayerData = null, allFields = {};
+const $ = id => document.getElementById(id);
+const safeText = (id, t) => { const e = $(id); if (e) e.textContent = t; };
+const has = v => v !== undefined && v !== null && v !== "";
+const num = v => has(v) ? Number(v).toLocaleString() : "-";
+
+let toastTimer;
+function showToast(msg, isErr){
+  const t = $("toast"); t.textContent = msg; t.classList.toggle("err", !!isErr); t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2400);
+}
+function copyToClipboard(text, okMsg){
+  const fallback = () => {
+    try{
+      const ta = document.createElement("textarea"); ta.value = text; ta.style.cssText = "position:fixed;opacity:0;top:0";
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      const ok = document.execCommand("copy"); document.body.removeChild(ta);
+      showToast(ok ? (okMsg || "Copied!") : "Copy failed", !ok);
+    }catch(e){ showToast("Copy failed", true); }
+  };
+  if(navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(() => showToast(okMsg || "Copied!")).catch(fallback);
+  else fallback();
+}
+
+function applyPasted(raw){
+  const d = String(raw || "").replace(/\D/g, "");
+  if(!d) return false;
+  $("uid-input").value = d; showToast("Pasted: " + d); executeAudit(d);
+  return true;
+}
+async function pasteFromClipboard(){
+  const inp = $("uid-input");
+  try{
+    if(!navigator.clipboard || !navigator.clipboard.readText) throw 0;
+    const t = await navigator.clipboard.readText();
+    if(!applyPasted(t)) showToast("No numeric UID in clipboard", true);
+  }catch(e){ inp.focus(); showToast("Long-press the box and tap Paste", true); }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  fetch(API_BASE + "/health").catch(() => {});
+  $("search-form").addEventListener("submit", e => { e.preventDefault(); handleSearch(); });
+  $("btn-paste").addEventListener("click", pasteFromClipboard);
+  $("uid-input").addEventListener("paste", e => {
+    const t = (e.clipboardData || window.clipboardData)?.getData("text") || "";
+    if(t){ e.preventDefault(); if(!applyPasted(t)) showToast("No numeric UID found", true); }
+  });
+  try{ const u = new URLSearchParams(location.search).get("uid"); if(u){ $("uid-input").value = u; executeAudit(u); } }catch(e){}
+});
+
+window.handleSearch = () => { const u = $("uid-input").value.trim(); if(u) executeAudit(u); };
+window.newSearch = () => {
+  $("results").classList.add("hidden"); $("features").classList.remove("hidden");
+  $("uid-input").value = ""; window.scrollTo({top:0, behavior:"smooth"});
+  try{ const u = new URL(location.href); u.searchParams.delete("uid"); history.replaceState({}, "", u); }catch(e){}
+};
+
+async function executeAudit(uid){
+  const clean = String(uid).replace(/\D/g, "");
+  if(clean.length < 5){ displayError("Invalid UID", "Please enter a valid numeric Free Fire UID."); return; }
+  hideError(); $("features").classList.add("hidden"); $("results").classList.add("hidden"); $("loading").classList.remove("hidden");
+  $("btn-search").disabled = true;
+
+  const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 70000);
+  try{
+    const res = await fetch(`${API_BASE}/api/player?uid=${encodeURIComponent(clean)}`, {headers:{Accept:"application/json"}, signal:ctrl.signal});
+    let data = null; try{ data = await res.json(); }catch(e){}
+    if(res.status === 429) throw new Error("High traffic. Please wait 3 seconds and retry.");
+    if(!res.ok || !data || data.success === false) throw new Error((data && data.error) || "Player record not found.");
+    currentPlayerData = data;
+    renderFullProfile(data);
+    try{ const u = new URL(location.href); u.searchParams.set("uid", clean); history.replaceState({}, "", u); }catch(e){}
+  }catch(err){
+    $("features").classList.remove("hidden");
+    displayError("Lookup Failed", err.name === "AbortError" ? "The server took too long to respond. Please try again." : (err.message || "Unable to reach server."));
+  }finally{
+    clearTimeout(to); $("loading").classList.add("hidden"); $("btn-search").disabled = false;
+  }
+}
+
+function renderFullProfile(data){
+  const p = data.player || data;
+  const name = p.name || p.nickname || "Unknown Player";
+  safeText("level-badge", "LV. " + (has(p.level) ? p.level : 0));
+  safeText("player-name", name);
+  { const n = $("player-name"), L = Array.from(name).length; n.classList.toggle("long", L > 14 && L <= 22); n.classList.toggle("xlong", L > 22); }
+  safeText("player-uid", p.uid || "N/A");
+  safeText("region-flag", p.region_flag || "🌐");
+  safeText("region-name", String(p.region_name || p.region || "GLOBAL").toUpperCase());
+
+  const prime = $("prime-pill");
+  if(p.prime_level > 0){ prime.classList.remove("hidden"); prime.textContent = "Prime Lv. " + p.prime_level; } else prime.classList.add("hidden");
+  $("vbadge-pill").classList.toggle("hidden", !(p.celebrity_status || p.is_celebrity));
+
+  safeText("player-likes", has(p.likes) ? num(p.likes) : "0");
+  safeText("player-exp", has(p.exp) ? num(p.exp) : "0");
+  safeText("player-signature", p.signature || p.bio || "No signature set");
+
+  const br = p.battle_royale || {};
+  safeText("br-tier-name", br.tier || p.br_rank || "Unranked");
+  safeText("br-points", has(br.points) ? num(br.points) + " pts" : "0 pts");
+  safeText("br-current-rank", br.current_rank || br.tier || "-");
+  safeText("br-max-rank", br.max_rank || "-");
+  safeText("br-show-status", br.show_rank ? "Public" : "Private");
+
+  const cs = p.clash_squad || {};
+  safeText("cs-tier-name", cs.tier || p.cs_rank || "Unranked");
+  safeText("cs-points", has(cs.points) ? num(cs.points) + " Stars" : "0 Stars");
+  safeText("cs-current-rank", cs.current_rank || cs.tier || "-");
+  safeText("cs-max-rank", cs.max_rank || "-");
+  safeText("cs-peak-points", has(cs.peak_points) ? num(cs.peak_points) + " pts" : "-");
+  safeText("cs-show-status", cs.show_rank ? "Public" : "Private");
+
+  safeText("meta-season-id", has(p.season_id) ? "Season #" + p.season_id : "-");
+  safeText("meta-account-type", has(p.account_type) ? "Type " + p.account_type : "Standard");
+  const cr = p.credit_score || p.honor_score; safeText("meta-credit-score", cr ? cr + " / 100" : "100 / 100");
+  safeText("meta-release-version", p.release_version || p.most_recent_ob || "Latest");
+  safeText("meta-gender", p.gender === 1 ? "Male" : p.gender === 2 ? "Female" : (p.gender || "Not specified"));
+  safeText("meta-language", p.language || "English");
+  safeText("meta-mode-prefer", p.mode_prefer || "All modes");
+  safeText("meta-time-active", p.time_active || "Flexible");
+
+  const pet = p.pet || {};
+  if(pet.id || pet.name){
+    safeText("pet-name", pet.name || "Unnamed Pet"); safeText("pet-id", pet.id || "-");
+    safeText("pet-level", has(pet.level) ? "Lv. " + pet.level : "-"); safeText("pet-exp", has(pet.exp) ? num(pet.exp) : "-");
+    safeText("pet-skin-id", pet.skin_id || "-"); safeText("pet-skill-id", pet.skill_id || "-");
+    safeText("pet-is-selected", pet.is_selected ? "Active" : "Inactive"); safeText("pet-status-label", "Active companion");
+  } else {
+    safeText("pet-name", "No Active Pet");
+    ["pet-id","pet-level","pet-exp","pet-skin-id","pet-skill-id"].forEach(i => safeText(i, "-"));
+    safeText("pet-is-selected", "None"); safeText("pet-status-label", "None equipped");
+  }
+
+  const g = p.guild || {};
+  if(g.name || g.id){
+    safeText("guild-name", g.name || "Unnamed Guild"); safeText("guild-id", g.id || "-");
+    safeText("guild-level", has(g.level) ? "Level " + g.level : "-");
+    safeText("guild-members", has(g.member_count) && has(g.capacity) ? `${g.member_count} / ${g.capacity}` : "-");
+    safeText("guild-owner-id", g.owner_id || g.leader_uid || "-"); safeText("guild-status-label", "Official member");
+    safeText("leader-name", g.leader_name || "No leader info"); safeText("leader-uid", g.leader_uid || "-");
+    safeText("leader-level", has(g.leader_level) ? "Lv. " + g.leader_level : "-");
+    safeText("leader-likes", has(g.leader_likes) ? num(g.leader_likes) : "-");
+    safeText("leader-region", g.leader_region || "-");
+    safeText("leader-br", g.leader_br_points ? g.leader_br_points + " pts" : (g.leader_br_rank || "-"));
+    safeText("leader-cs", g.leader_cs_points ? g.leader_cs_points + " pts" : (g.leader_cs_rank || "-"));
+    safeText("leader-created", g.leader_created_at || "-"); safeText("leader-login", g.leader_last_login || "-");
+  } else {
+    safeText("guild-name", "No Guild (Solo)"); safeText("guild-status-label", "Unaffiliated");
+    ["guild-id","guild-level","guild-members","guild-owner-id","leader-uid","leader-level","leader-likes","leader-region","leader-br","leader-cs","leader-created","leader-login"].forEach(i => safeText(i, "-"));
+    safeText("leader-name", "No leader info");
+  }
+
+  const eq = p.equipment || {};
+  renderChips("weapons-chips", eq.weapons, "Weapon");
+  renderChips("outfits-chips", eq.outfits, "Outfit");
+  renderChips("skills-chips", eq.skills, "Skill");
+  const fm = {avatar:"avatar_id",banner:"banner_id",bpid:"bp_id",bpbadges:"bp_badges",pin:"pin_id",badge:"badge_id",head:"head_id",mask:"mask_id",facepaint:"face_paint_id",top:"top_id",bottom:"bottom_id",shoe:"shoe_id",animation:"animation_id",transform:"transform_animation_id"};
+  Object.keys(fm).forEach(k => safeText("fid-" + k, eq[fm[k]] || "-"));
+
+  allFields = p.all_fields || p.full_properties || {};
+  $("dl-count").textContent = Object.keys(allFields).length;
+  $("dl-file-name").textContent = ($("player-uid").textContent || "uid") + ".txt";
+
+  $("results").classList.remove("hidden");
+  requestAnimationFrame(() => $("results").scrollIntoView({behavior:"smooth", block:"start", inline:"nearest"}));
+}
+
+function renderChips(id, list, prefix){
+  const box = $(id); box.innerHTML = "";
+  if(Array.isArray(list) && list.length){
+    list.forEach(x => { const s = document.createElement("span"); s.className = "gchip"; s.textContent = `${prefix} #${x}`; box.appendChild(s); });
+  } else {
+    const s = document.createElement("span"); s.className = "empty"; s.textContent = "Nothing recorded"; box.appendChild(s);
+  }
+}
+
+window.downloadFields = () => {
+  const uid = $("player-uid").textContent || "uid";
+  const keys = Object.keys(allFields).sort();
+  const lines = [`Free Fire Player UID: ${uid}`, `Player: ${$("player-name").textContent}`, `Total fields: ${keys.length}`, "=".repeat(40)];
+  keys.forEach(k => { const v = allFields[k]; lines.push(`${k}: ${(v !== null && typeof v === "object") ? JSON.stringify(v) : String(v)}`); });
+  const text = lines.join("\n"), fname = `${uid}.txt`;
+  try{
+    const url = URL.createObjectURL(new Blob([text], {type:"text/plain;charset=utf-8"}));
+    const a = document.createElement("a"); a.href = url; a.download = fname; a.style.display = "none";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast("Download started: " + fname);
+  }catch(e){ copyToClipboard(text, "Download blocked. Fields copied instead."); }
+};
+
+window.copyUid = () => { const u = $("player-uid").textContent; if(u && u !== "0" && u !== "N/A") copyToClipboard(u, "UID copied!"); };
+window.copyBio = () => copyToClipboard($("player-signature").textContent, "Bio copied!");
+window.sharePlayerLink = () => {
+  const u = $("player-uid").textContent; if(!u || u === "0" || u === "N/A") return;
+  let base = ""; try{ base = location.origin + location.pathname; if(!/^https?:/.test(base)) base = ""; }catch(e){}
+  copyToClipboard(base ? `${base}?uid=${u}` : u, base ? "Link copied!" : "UID copied!");
+};
+
+function displayError(title, msg){ $("error-title").textContent = title; $("error-message").textContent = msg; $("error").classList.remove("hidden"); $("error").scrollIntoView({behavior:"smooth", block:"center"}); }
+function hideError(){ $("error").classList.add("hidden"); }
+---SCRIPT BREAK---
+(function(){
+  const box=document.getElementById("loading"); if(!box) return;
+  const STEPS=["Connecting to server","Searching player","Reading rank and guild","Opening the armory","Calculating account value","Almost there"];
+  const wave=box.querySelector(".wave");
+  for(let i=0;i<13;i++){const b=document.createElement("i");b.style.animationDelay=`${-(i%7)*0.13}s`;wave.appendChild(b);}
+  for(let i=0;i<14;i++){const d=document.createElement("span");d.className="spark";d.style.left=`${(i*37+5)%100}%`;d.style.animationDuration=`${5+(i%5)}s`;d.style.animationDelay=`${-i*0.7}s`;box.appendChild(d);}
+  box.addEventListener("pointerdown",e=>{const r=document.createElement("span");r.className="ripple";r.style.left=e.clientX+"px";r.style.top=e.clientY+"px";r.addEventListener("animationend",()=>r.remove());box.appendChild(r);setTimeout(()=>r.remove(),900);});
+  const pct=document.getElementById("loadPct"),ring=document.getElementById("ringFill"),stepEl=document.getElementById("loadStep");
+  function setP(p){pct.textContent=Math.floor(p)+"%";ring.style.strokeDashoffset=100-p;}
+  function setStep(t){if(stepEl.textContent===t)return;stepEl.textContent=t;stepEl.classList.remove("swap");void stepEl.offsetWidth;stepEl.classList.add("swap");}
+  let timer=null;
+  function start(){
+    clearInterval(timer);document.body.classList.add("busy");setP(0);setStep(STEPS[0]);
+    const t0=Date.now();
+    timer=setInterval(()=>{const t=(Date.now()-t0)/1000;setP(Math.min(99,90*(1-Math.exp(-t/6))+9*(1-Math.exp(-t/60))));setStep(STEPS[Math.min(STEPS.length-1,Math.floor(t/2.5))]);},200);
+  }
+  function stop(){clearInterval(timer);document.body.classList.remove("busy");}
+  new MutationObserver(()=>{box.classList.contains("hidden")?stop():start();}).observe(box,{attributes:true,attributeFilter:["class"]});
+})();
+---SCRIPT BREAK---
+(function(){
+  if(!("IntersectionObserver" in window)) return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>e.target.classList.toggle("anim-off",!e.isIntersecting)),{rootMargin:"60px"});
+  document.querySelectorAll(".go-btn,.dl-btn,.hero h1 em,.eyebrow i").forEach(el=>io.observe(el));
+  document.addEventListener("visibilitychange",()=>document.body.classList.toggle("tab-off",document.hidden));
+})();
+
+##################################################
+PART 7: CODE STYLE RULES
+##################################################
+- No comments anywhere: no //, no /* */, no <!-- -->, no divider lines like "===== Header =====".
+- No TODO, no placeholder text, no "generated by" or credit line, no mention of AI.
+- Compact natural human style: short helper names, arrow functions, template literals.
+- Keep every id and class name from PART 4 exactly, otherwise the JavaScript breaks.
+
+##################################################
+PART 8: FINAL CHECK (do this silently before answering)
+##################################################
+1. Every id used in the JavaScript exists in the HTML.
+2. Search flow works: submit form -> loader shows -> results show -> Download File saves <uid>.txt.
+3. Error card shows and "Try Again" works.
+4. Header does not overlap the profile card after results appear.
+5. All 6 cards, the armory block and the download block are visible with no blank boxes.
+6. No horizontal scroll at 360px width.
+7. File is complete, ends with </html>, and contains no comments and no footer.
+Now output the complete HTML in one code block.

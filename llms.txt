@@ -1,0 +1,35 @@
+# Free Fire UID Checker API
+
+> Free and unlimited public REST API to look up Garena Free Fire player information (100+ fields) by numeric UID. No API key or authentication required. Created by Dev Yasin X (https://devyasin.online/).
+
+## Base URL
+- https://auraffxserverinfocheckerapi.onrender.com
+
+## Endpoints
+- `GET /health`: Health check and server wake-up call (recommended on page load to reduce cold-start delay).
+- `GET /api/player?uid={uid}`: Fetch complete Free Fire player profile JSON by numeric `uid` (minimum 5 digits). Send `Accept: application/json`. Recommended client timeout: `70000` ms.
+
+## Response Structure
+Player fields are returned inside `data.player` (or top-level `data`):
+- Profile: `name`/`nickname`, `uid`, `level`, `region_name`/`region`, `region_flag`, `likes`, `exp`, `signature`/`bio`, `prime_level`, `celebrity_status`/`is_celebrity`
+- Battle Royale (`battle_royale`): `tier`, `points`, `current_rank`, `max_rank`, `show_rank`
+- Clash Squad (`clash_squad`): `tier`, `points`, `current_rank`, `max_rank`, `peak_points`, `show_rank`
+- Account Meta: `season_id`, `account_type`, `credit_score`/`honor_score`, `release_version`/`most_recent_ob`, `gender` (`1`=Male, `2`=Female), `language`, `mode_prefer`, `time_active`
+- Pet (`pet`): `id`, `name`, `level`, `exp`, `skin_id`, `skill_id`, `is_selected`
+- Guild & Leader (`guild`): `id`, `name`, `level`, `member_count`, `capacity`, `owner_id`, `leader_uid`, `leader_name`, `leader_level`, `leader_likes`, `leader_region`, `leader_br_points`, `leader_br_rank`, `leader_cs_points`, `leader_cs_rank`, `leader_created_at`, `leader_last_login`
+- Equipment & Fashion IDs (`equipment`): `weapons[]`, `outfits[]`, `skills[]`, `avatar_id`, `banner_id`, `bp_id`, `bp_badges`, `pin_id`, `badge_id`, `head_id`, `mask_id`, `face_paint_id`, `top_id`, `bottom_id`, `shoe_id`, `animation_id`, `transform_animation_id`
+- Raw Data: `all_fields` / `full_properties` (all raw key-value fields returned by the server)
+
+## Error Handling
+- `429`: High traffic; wait 3 seconds and retry.
+- Non-2xx or `data.success === false`: Read `data.error` (e.g., player record not found).
+
+## Repository Files
+- [README.md](./README.md): Documentation, API examples, and UI preview.
+- [index.html](./index.html): Ready-to-host standalone single-file HTML frontend (zero build step).
+- [ai-prompt.txt](./ai-prompt.txt): Complete prompt specification for AI assistants to generate a custom website using this API.
+- [openapi.json](./openapi.json): OpenAPI 3.0 machine-readable REST API specification.
+- [preview.png](./preview.png): UI screenshot of `index.html`.
+
+## Author
+- Dev Yasin X — https://devyasin.online/
