@@ -98,6 +98,12 @@ print(res.json())
 
 ---
 
+## Free Access, Maintenance & Updates
+
+This API is **100% free and unlimited** for everyone to use. If any issue or downtime occurs, it is typically resolved within **24–48 hours**. All service updates, maintenance notices, and fixes are announced first on our official Telegram channel — join **[t.me/auraffxofficial](https://t.me/auraffxofficial)** to stay informed.
+
+---
+
 ## Author & Community
 
 Created and maintained by **Dev Yasin X**
